@@ -1,0 +1,271 @@
+
+
+<!DOCTYPE html>
+
+<html lang="en">
+
+<head>
+
+<meta charset="UTF-8">
+
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<title>BTC Auto Trader</title>
+
+<style>
+
+*{box-sizing:border-box}
+
+body{margin:0;background:#0b1020;color:#fff;font-family:Arial,sans-serif;padding:18px}
+
+h1{color:#48d6a0;text-align:center}
+
+.card{background:#171f32;padding:18px;border-radius:15px;margin:14px 0}
+
+.label{color:#9eabc2;font-size:14px}
+
+.price{font-size:30px;font-weight:bold;margin:10px 0}
+
+.value{font-size:24px;color:#48d6a0;font-weight:bold}
+
+button{width:100%;padding:15px;border:0;border-radius:10px;font-size:17px;font-weight:bold;margin:7px 0}
+
+.start{background:#16a36a;color:white}
+
+.stop{background:#d94b59;color:white}
+
+.buy{background:#168c61;color:white}
+
+.sell{background:#bd4051;color:white}
+
+#log{font-size:13px;line-height:1.8;color:#c6d1e5}
+
+</style>
+
+</head>
+
+<body>
+
+<h1>₿ BTC AUTO TRADER</h1>
+
+<div class="card">
+
+ <div class="label">BTC / USDT LIVE PRICE</div>
+
+ <div class="price" id="price">Connecting...</div>
+
+ <div class="label" id="status">Connecting to market...</div>
+
+</div>
+
+<div class="card">
+
+ <div class="label">DEMO BALANCE</div>
+
+ <div class="value" id="balance">₹10,000.00</div>
+
+ <p>Starting balance: ₹10,000</p>
+
+ <div class="label">Profit / Loss</div>
+
+ <div class="value" id="pnl">₹0.00</div>
+
+</div>
+
+<div class="card">
+
+ <div class="label">TRADING SETTINGS</div>
+
+ <p>Pair: BTC/USDT</p>
+
+ <p>Monitoring: 10 seconds</p>
+
+ <p>Simulated leverage: 2x</p>
+
+ <p>Mode: DEMO ONLY</p>
+
+</div>
+
+<div class="card">
+
+ <div class="label">AUTO TRADING</div>
+
+ <button class="start" onclick="startBot()">START DEMO BOT</button>
+
+ <button class="stop" onclick="stopBot()">STOP BOT</button>
+
+ <p id="botstatus">Bot is stopped</p>
+
+ <p id="position">Position: NONE</p>
+
+</div>
+
+<div class="card">
+
+ <div class="label">TRADE HISTORY</div>
+
+ <div id="log">No trades yet.</div>
+
+</div>
+
+<script>
+
+let balance=10000;
+
+let pnl=0;
+
+let prices=[];
+
+let position=null;
+
+let running=false;
+
+let timer=null;
+
+let lastPrice=0;
+
+let tradeCount=0;
+
+const money=n=>"₹"+n.toFixed(2);
+
+async function updatePrice(){
+
+ try{
+
+  const r=await fetch("https://api.binance.com/api/v3/ticker/price?symbol=BTCUSDT");
+
+  if(!r.ok)throw Error("Market unavailable");
+
+  const d=await r.json();
+
+  lastPrice=Number(d.price);
+
+  document.getElementById("price").textContent=
+
+    "$"+lastPrice.toLocaleString("en-US",{maximumFractionDigits:2});
+
+  document.getElementById("status").textContent="Live market data • BTC/USDT";
+
+  prices.push(lastPrice);
+
+  if(prices.length>30)prices.shift();
+
+  if(running)checkStrategy();
+
+ }catch(e){
+
+  document.getElementById("status").textContent="Price connection failed. Retrying...";
+
+ }
+
+}
+
+function average(arr){
+
+ return arr.reduce((a,b)=>a+b,0)/arr.length;
+
+}
+
+function checkStrategy(){
+
+ if(prices.length<5)return;
+
+ const short=average(prices.slice(-3));
+
+ const long=average(prices);
+
+ if(!position && short>long){
+
+  openTrade();
+
+ }else if(position && short<long){
+
+  closeTrade();
+
+ }
+
+}
+
+function openTrade(){
+
+ if(position||balance<=0)return;
+
+ position={entry:lastPrice,stake:Math.min(1000,balance)};
+
+ document.getElementById("position").textContent=
+
+  "Position: BUY at $"+lastPrice.toFixed(2);
+
+ addLog("DEMO BUY at $"+lastPrice.toFixed(2));
+
+}
+
+function closeTrade(){
+
+ if(!position)return;
+
+ const change=(lastPrice-position.entry)/position.entry;
+
+ const result=position.stake*2*change;
+
+ balance+=result;
+
+ pnl+=result;
+
+ tradeCount++;
+
+ document.getElementById("balance").textContent=money(balance);
+
+ document.getElementById("pnl").textContent=money(pnl);
+
+ addLog("DEMO SELL at $"+lastPrice.toFixed(2)+
+
+  " | P/L: "+money(result));
+
+ position=null;
+
+ document.getElementById("position").textContent="Position: NONE";
+
+}
+
+function addLog(msg){
+
+ const box=document.getElementById("log");
+
+ if(tradeCount===0 && box.textContent==="No trades yet.")box.textContent="";
+
+ box.innerHTML="<div>"+new Date().toLocaleTimeString()+" — "+msg+"</div>"+box.innerHTML;
+
+}
+
+function startBot(){
+
+ if(running)return;
+
+ running=true;
+
+ document.getElementById("botstatus").textContent="Bot running in DEMO mode";
+
+ updatePrice();
+
+ timer=setInterval(updatePrice,10000);
+
+}
+
+function stopBot(){
+
+ running=false;
+
+ clearInterval(timer);
+
+ document.getElementById("botstatus").textContent="Bot stopped";
+
+}
+
+updatePrice();
+
+</script>
+
+</body>
+
+</html>
